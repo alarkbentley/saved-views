@@ -436,6 +436,33 @@ describe("createViewState", () => {
 
   describe("seedViewState", () => {
     it.each(seedCases)(
+      "queries the iModel for a $viewStateClass seed when none is provided",
+      async ({ seedType, viewData }) => {
+        mockIModel = createMockIModel({ seedViewStateType: seedType });
+
+        await createViewState(mockIModel as never, viewData);
+
+        expect(mockIModel.views.queryDefaultViewId).toHaveBeenCalled();
+        expect(mockIModel.elements.queryProps).toHaveBeenCalled();
+        expect(mockIModel.views.load).toHaveBeenCalledWith("0x1");
+        expect(mockIModel.seedViewState.getGridSpacing).toHaveBeenCalled();
+      },
+    );
+
+    it.each(seedCases)(
+      "queries the iModel for a $viewStateClass seed when seedViewState is undefined",
+      async ({ seedType, viewData }) => {
+        mockIModel = createMockIModel({ seedViewStateType: seedType });
+
+        await createViewState(mockIModel as never, viewData, {
+          seedViewState: undefined,
+        });
+
+        expect(mockIModel.views.load).toHaveBeenCalledWith("0x1");
+        expect(mockIModel.seedViewState.getGridSpacing).toHaveBeenCalled();
+      },
+    );
+    it.each(seedCases)(
       "creates $viewStateClass from a provided $seedType seed without querying the iModel",
       async ({ seedType, viewData, viewStateClass }) => {
         mockIModel = createMockIModel({ seedViewStateType: seedType });

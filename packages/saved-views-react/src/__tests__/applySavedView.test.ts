@@ -435,6 +435,29 @@ describe("applySavedView", () => {
       { seedType: "drawing" as const, viewData: minimalDrawingViewData },
       { seedType: "sheet" as const, viewData: minimalSheetViewData },
     ])(
+      "queries the iModel for a $seedType seed when no seedViewState is provided",
+      async ({ seedType, viewData }) => {
+        mockIModel = createMockIModel({ seedViewStateType: seedType });
+        mockViewport = createMockViewport(mockIModel);
+
+        await applySavedView(
+          mockIModel as never,
+          mockViewport as never,
+          { viewData, extensions: [] },
+        );
+
+        expect(mockIModel.views.queryDefaultViewId).toHaveBeenCalled();
+        expect(mockIModel.views.load).toHaveBeenCalledWith("0x1");
+        expect(mockIModel.seedViewState.getGridSpacing).toHaveBeenCalled();
+        expect(mockViewport.changeView).toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      { seedType: "spatial" as const, viewData: minimal3dViewData },
+      { seedType: "drawing" as const, viewData: minimalDrawingViewData },
+      { seedType: "sheet" as const, viewData: minimalSheetViewData },
+    ])(
       "forwards a $seedType seedViewState when generating a new ViewState",
       async ({ seedType, viewData }) => {
         mockIModel = createMockIModel({ seedViewStateType: seedType });
