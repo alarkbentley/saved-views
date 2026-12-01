@@ -104,9 +104,12 @@ export interface ApplySavedViewSettings {
   viewChangeOptions?: ViewChangeOptions | undefined;
 
   /**
-   * Pre-loaded spatial {@link ViewState} to use as the seed when a new `ViewState` is generated
-   * for an iTwin3d Saved View, instead of querying the iModel default view. Ignored when
-   * {@linkcode viewState} is provided or set to `"keep"`.
+   * Pre-loaded {@link ViewState} to use as the seed when a new `ViewState` is generated, instead
+   * of querying the iModel for a default view of the matching class. Used only when its class
+   * matches the Saved View type (`SpatialViewState` for iTwin3d, `DrawingViewState` for
+   * iTwinDrawing, `SheetViewState` for iTwinSheet); otherwise ignored. Also ignored when
+   * {@linkcode viewState} is provided or set to `"keep"`. See
+   * {@linkcode ViewStateCreateSettings.seedViewState} for details.
    * @default undefined
    */
   seedViewState?: ViewState | undefined;

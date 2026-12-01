@@ -361,6 +361,34 @@ const iTwinSheetData: ITwinSheetData = {
   displayStyle: { viewflags: { renderMode: 6 } },
 };
 
+type SeedType = "spatial" | "drawing" | "sheet";
+
+const seedCases: Array<{
+  seedType: SeedType;
+  viewData: ITwin3dViewData | ITwinDrawingdata | ITwinSheetData;
+  viewStateClass: "SpatialViewState" | "DrawingViewState" | "SheetViewState";
+  mismatchedSeedTypes: SeedType[];
+}> = [
+  {
+    seedType: "spatial",
+    viewData: iTwin3dViewData,
+    viewStateClass: "SpatialViewState",
+    mismatchedSeedTypes: ["drawing", "sheet"],
+  },
+  {
+    seedType: "drawing",
+    viewData: iTwinDrawingData,
+    viewStateClass: "DrawingViewState",
+    mismatchedSeedTypes: ["spatial", "sheet"],
+  },
+  {
+    seedType: "sheet",
+    viewData: iTwinSheetData,
+    viewStateClass: "SheetViewState",
+    mismatchedSeedTypes: ["spatial", "drawing"],
+  },
+];
+
 // ============================================================================
 // Tests
 // ============================================================================
@@ -404,6 +432,52 @@ describe("createViewState", () => {
         itwinFrontendMock.SheetViewState.createFromProps,
       ).toHaveBeenCalled();
     });
+  });
+
+  describe("seedViewState", () => {
+    it.each(seedCases)(
+      "creates $viewStateClass from a provided $seedType seed without querying the iModel",
+      async ({ seedType, viewData, viewStateClass }) => {
+        mockIModel = createMockIModel({ seedViewStateType: seedType });
+        const providedSeed = createMockIModel({ seedViewStateType: seedType })
+          .seedViewState;
+        providedSeed.code = { spec: "0x1", scope: "0x1", value: "provided" };
+
+        await createViewState(mockIModel as never, viewData, {
+          seedViewState: providedSeed as never,
+        });
+
+        expect(mockIModel.views.load).not.toHaveBeenCalled();
+        expect(providedSeed.getGridSpacing).toHaveBeenCalled();
+        expect(
+          itwinFrontendMock[viewStateClass].createFromProps,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            viewDefinitionProps: expect.objectContaining({
+              code: expect.objectContaining({ value: "provided" }),
+            }),
+          }),
+          mockIModel,
+        );
+      },
+    );
+
+    it.each(seedCases)(
+      "falls back to querying the iModel for $viewStateClass when the seed class does not match",
+      async ({ seedType, viewData, mismatchedSeedTypes }) => {
+        mockIModel = createMockIModel({ seedViewStateType: seedType });
+        const providedSeed = createMockIModel({
+          seedViewStateType: mismatchedSeedTypes[0],
+        }).seedViewState;
+
+        await createViewState(mockIModel as never, viewData, {
+          seedViewState: providedSeed as never,
+        });
+
+        expect(mockIModel.views.load).toHaveBeenCalled();
+        expect(providedSeed.getGridSpacing).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe("view state load", () => {
@@ -681,29 +755,44 @@ describe("createViewStateProps", () => {
     expect(seedViewState.getAspectRatioSkew).toHaveBeenCalled();
   });
 
-  it("uses provided spatial seedViewState instead of querying the default view", async () => {
-    const providedSeed = createMockIModel().seedViewState;
+  describe.each(seedCases)(
+    "seedViewState for $viewData.type",
+    ({ seedType, viewData, mismatchedSeedTypes }) => {
+      it("uses a provided seed of the matching class instead of querying the iModel", async () => {
+        mockIModel = createMockIModel({ seedViewStateType: seedType });
+        const providedSeed = createMockIModel({ seedViewStateType: seedType })
+          .seedViewState;
 
-    await createViewStateProps(mockIModel as never, iTwin3dViewData, {
-      seedViewState: providedSeed as never,
-    });
+        await createViewStateProps(mockIModel as never, viewData, {
+          seedViewState: providedSeed as never,
+        });
 
-    expect(mockIModel.views.queryDefaultViewId).not.toHaveBeenCalled();
-    expect(mockIModel.views.load).not.toHaveBeenCalled();
-    expect(providedSeed.getGridSpacing).toHaveBeenCalled();
-  });
+        expect(mockIModel.views.queryDefaultViewId).not.toHaveBeenCalled();
+        expect(mockIModel.views.getViewList).not.toHaveBeenCalled();
+        expect(mockIModel.views.load).not.toHaveBeenCalled();
+        expect(providedSeed.getGridSpacing).toHaveBeenCalled();
+        expect(mockIModel.seedViewState.getGridSpacing).not.toHaveBeenCalled();
+      });
 
-  it("ignores provided seedViewState that is not a spatial view", async () => {
-    const providedSeed = createMockIModel({ seedViewStateType: "drawing" })
-      .seedViewState;
+      it.each(mismatchedSeedTypes)(
+        "ignores a provided %s seed and queries the iModel",
+        async (mismatchedType) => {
+          mockIModel = createMockIModel({ seedViewStateType: seedType });
+          const providedSeed = createMockIModel({
+            seedViewStateType: mismatchedType,
+          }).seedViewState;
 
-    await createViewStateProps(mockIModel as never, iTwin3dViewData, {
-      seedViewState: providedSeed as never,
-    });
+          await createViewStateProps(mockIModel as never, viewData, {
+            seedViewState: providedSeed as never,
+          });
 
-    expect(mockIModel.views.load).toHaveBeenCalled();
-    expect(mockIModel.seedViewState.getGridSpacing).toHaveBeenCalled();
-  });
+          expect(mockIModel.views.load).toHaveBeenCalled();
+          expect(mockIModel.seedViewState.getGridSpacing).toHaveBeenCalled();
+          expect(providedSeed.getGridSpacing).not.toHaveBeenCalled();
+        },
+      );
+    },
+  );
 
   it("reads federationGuid from seed for Drawing view", async () => {
     mockIModel = createMockIModel({ seedViewStateType: "drawing" });

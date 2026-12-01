@@ -276,7 +276,12 @@ vi.mock("@itwin/core-frontend", () => itwinFrontendMock);
 
 // Now import module under test AFTER vi.mock
 import { applySavedView } from "../applySavedView.js";
-import type { SavedViewData, ITwin3dViewData } from "../SavedView.js";
+import type {
+  SavedViewData,
+  ITwin3dViewData,
+  ITwinDrawingdata,
+  ITwinSheetData,
+} from "../SavedView.js";
 
 // Import helper for mocks - safe because they don't need to be hoisted
 import { createMockIModel, createMockViewport } from "./mocks/iModelMocks.js";
@@ -298,6 +303,28 @@ const minimal3dViewData: ITwin3dViewData = {
 const minimalSavedViewData: SavedViewData = {
   viewData: minimal3dViewData,
   extensions: [],
+};
+
+const minimalDrawingViewData: ITwinDrawingdata = {
+  type: "iTwinDrawing",
+  origin: [0, 0],
+  delta: [500, 500],
+  angle: 0,
+  baseModelId: "0x1000",
+  categories: { enabled: [], disabled: [] },
+  displayStyle: { viewflags: { renderMode: 6 } },
+};
+
+const minimalSheetViewData: ITwinSheetData = {
+  type: "iTwinSheet",
+  origin: [0, 0],
+  delta: [200, 300],
+  angle: 0,
+  baseModelId: "0x2000",
+  width: 200,
+  height: 300,
+  categories: { enabled: [], disabled: [] },
+  displayStyle: { viewflags: { renderMode: 6 } },
 };
 
 const savedViewWithEmphasis: SavedViewData = {
@@ -403,20 +430,31 @@ describe("applySavedView", () => {
   });
 
   describe("viewState handling", () => {
-    it("forwards seedViewState when generating a new ViewState", async () => {
-      const providedSeed = createMockIModel().seedViewState;
+    it.each([
+      { seedType: "spatial" as const, viewData: minimal3dViewData },
+      { seedType: "drawing" as const, viewData: minimalDrawingViewData },
+      { seedType: "sheet" as const, viewData: minimalSheetViewData },
+    ])(
+      "forwards a $seedType seedViewState when generating a new ViewState",
+      async ({ seedType, viewData }) => {
+        mockIModel = createMockIModel({ seedViewStateType: seedType });
+        mockViewport = createMockViewport(mockIModel);
+        const providedSeed = createMockIModel({ seedViewStateType: seedType })
+          .seedViewState;
 
-      await applySavedView(
-        mockIModel as never,
-        mockViewport as never,
-        minimalSavedViewData,
-        { seedViewState: providedSeed as never },
-      );
+        await applySavedView(
+          mockIModel as never,
+          mockViewport as never,
+          { viewData, extensions: [] },
+          { seedViewState: providedSeed as never },
+        );
 
-      expect(mockIModel.views.queryDefaultViewId).not.toHaveBeenCalled();
-      expect(providedSeed.getGridSpacing).toHaveBeenCalled();
-      expect(mockViewport.changeView).toHaveBeenCalled();
-    });
+        expect(mockIModel.views.queryDefaultViewId).not.toHaveBeenCalled();
+        expect(mockIModel.views.load).not.toHaveBeenCalled();
+        expect(providedSeed.getGridSpacing).toHaveBeenCalled();
+        expect(mockViewport.changeView).toHaveBeenCalled();
+      },
+    );
 
     it("keeps ViewState when viewState='keep'", async () => {
       const viewToProps = vi.fn(() => ({
