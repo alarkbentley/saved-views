@@ -219,7 +219,11 @@ async function createViewStatePropsVariant(
     return createSheetViewStateProps(iModel, viewData);
   }
 
-  return createSpatialViewStateProps(iModel, viewData, seedViewState);
+  return createSpatialViewStateProps(
+    iModel,
+    viewData,
+    seedViewState?.isSpatialView() ? seedViewState : undefined,
+  );
 }
 
 async function createViewStateVariant(
@@ -235,7 +239,11 @@ async function createViewStateVariant(
     return createSheetViewState(iModel, viewData);
   }
 
-  return createSpatialViewState(iModel, viewData, seedViewState);
+  return createSpatialViewState(
+    iModel,
+    viewData,
+    seedViewState?.isSpatialView() ? seedViewState : undefined,
+  );
 }
 
 interface SpatialViewStateProps extends ViewStateProps {
@@ -245,14 +253,14 @@ interface SpatialViewStateProps extends ViewStateProps {
 async function createSpatialViewStateProps(
   iModel: IModelConnection,
   viewData: ViewITwin3d,
-  providedSeedViewState?: ViewState,
+  providedSeedViewState?: SpatialViewState,
 ): Promise<SpatialViewStateProps> {
-  const seedViewState = providedSeedViewState?.isSpatialView()
-    ? providedSeedViewState
-    : ((await fetchIModelViewData(
-        iModel,
-        SpatialViewState.classFullName,
-      )) as SpatialViewState);
+  const seedViewState =
+    providedSeedViewState ??
+    ((await fetchIModelViewData(
+      iModel,
+      SpatialViewState.classFullName,
+    )) as SpatialViewState);
   const props: SpatialViewStateProps = {
     viewDefinitionProps: {
       origin: viewData.origin,
@@ -308,7 +316,7 @@ async function createSpatialViewStateProps(
 async function createSpatialViewState(
   iModel: IModelConnection,
   viewData: ViewITwin3d,
-  seedViewState: ViewState | undefined,
+  seedViewState: SpatialViewState | undefined,
 ): Promise<SpatialViewState> {
   const props = await createSpatialViewStateProps(
     iModel,
