@@ -323,7 +323,7 @@ import type {
 } from "../SavedView.js";
 
 // Import helper for mocks - safe because they don't need to be hoisted
-import { createMockIModel } from "./mocks/iModelMocks.js";
+import { createMockIModel, createMockSeedViewState } from "./mocks/iModelMocks.js";
 
 // ============================================================================
 // Fixtures
@@ -466,8 +466,7 @@ describe("createViewState", () => {
       "creates $viewStateClass from a provided $seedType seed without querying the iModel",
       async ({ seedType, viewData, viewStateClass }) => {
         mockIModel = createMockIModel({ seedViewStateType: seedType });
-        const providedSeed = createMockIModel({ seedViewStateType: seedType })
-          .seedViewState;
+        const providedSeed = createMockSeedViewState(mockIModel, seedType);
         providedSeed.code = { spec: "0x1", scope: "0x1", value: "provided" };
 
         await createViewState(mockIModel as never, viewData, {
@@ -493,15 +492,35 @@ describe("createViewState", () => {
       "falls back to querying the iModel for $viewStateClass when the seed class does not match",
       async ({ seedType, viewData, mismatchedSeedTypes }) => {
         mockIModel = createMockIModel({ seedViewStateType: seedType });
-        const providedSeed = createMockIModel({
-          seedViewStateType: mismatchedSeedTypes[0],
-        }).seedViewState;
+        const providedSeed = createMockSeedViewState(
+          mockIModel,
+          mismatchedSeedTypes[0],
+        );
 
         await createViewState(mockIModel as never, viewData, {
           seedViewState: providedSeed as never,
         });
 
         expect(mockIModel.views.load).toHaveBeenCalled();
+        expect(providedSeed.getGridSpacing).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(seedCases)(
+      "falls back to querying the iModel for $viewStateClass when the seed is from another iModel",
+      async ({ seedType, viewData }) => {
+        mockIModel = createMockIModel({ seedViewStateType: seedType });
+        const providedSeed = createMockSeedViewState(
+          createMockIModel({ seedViewStateType: seedType }),
+          seedType,
+        );
+
+        await createViewState(mockIModel as never, viewData, {
+          seedViewState: providedSeed as never,
+        });
+
+        expect(mockIModel.views.load).toHaveBeenCalledWith("0x1");
+        expect(mockIModel.seedViewState.getGridSpacing).toHaveBeenCalled();
         expect(providedSeed.getGridSpacing).not.toHaveBeenCalled();
       },
     );
@@ -787,8 +806,7 @@ describe("createViewStateProps", () => {
     ({ seedType, viewData, mismatchedSeedTypes }) => {
       it("uses a provided seed of the matching class instead of querying the iModel", async () => {
         mockIModel = createMockIModel({ seedViewStateType: seedType });
-        const providedSeed = createMockIModel({ seedViewStateType: seedType })
-          .seedViewState;
+        const providedSeed = createMockSeedViewState(mockIModel, seedType);
 
         await createViewStateProps(mockIModel as never, viewData, {
           seedViewState: providedSeed as never,
@@ -805,9 +823,10 @@ describe("createViewStateProps", () => {
         "ignores a provided %s seed and queries the iModel",
         async (mismatchedType) => {
           mockIModel = createMockIModel({ seedViewStateType: seedType });
-          const providedSeed = createMockIModel({
-            seedViewStateType: mismatchedType,
-          }).seedViewState;
+          const providedSeed = createMockSeedViewState(
+            mockIModel,
+            mismatchedType,
+          );
 
           await createViewStateProps(mockIModel as never, viewData, {
             seedViewState: providedSeed as never,
@@ -818,6 +837,22 @@ describe("createViewStateProps", () => {
           expect(providedSeed.getGridSpacing).not.toHaveBeenCalled();
         },
       );
+
+      it("ignores a provided seed from another iModel and queries the iModel", async () => {
+        mockIModel = createMockIModel({ seedViewStateType: seedType });
+        const providedSeed = createMockSeedViewState(
+          createMockIModel({ seedViewStateType: seedType }),
+          seedType,
+        );
+
+        await createViewStateProps(mockIModel as never, viewData, {
+          seedViewState: providedSeed as never,
+        });
+
+        expect(mockIModel.views.load).toHaveBeenCalled();
+        expect(mockIModel.seedViewState.getGridSpacing).toHaveBeenCalled();
+        expect(providedSeed.getGridSpacing).not.toHaveBeenCalled();
+      });
     },
   );
 

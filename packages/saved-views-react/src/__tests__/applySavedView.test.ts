@@ -284,7 +284,11 @@ import type {
 } from "../SavedView.js";
 
 // Import helper for mocks - safe because they don't need to be hoisted
-import { createMockIModel, createMockViewport } from "./mocks/iModelMocks.js";
+import {
+  createMockIModel,
+  createMockSeedViewState,
+  createMockViewport,
+} from "./mocks/iModelMocks.js";
 
 // ============================================================================
 // Fixtures
@@ -462,8 +466,7 @@ describe("applySavedView", () => {
       async ({ seedType, viewData }) => {
         mockIModel = createMockIModel({ seedViewStateType: seedType });
         mockViewport = createMockViewport(mockIModel);
-        const providedSeed = createMockIModel({ seedViewStateType: seedType })
-          .seedViewState;
+        const providedSeed = createMockSeedViewState(mockIModel, seedType);
 
         await applySavedView(
           mockIModel as never,
@@ -478,6 +481,22 @@ describe("applySavedView", () => {
         expect(mockViewport.changeView).toHaveBeenCalled();
       },
     );
+
+    it("ignores a seedViewState loaded from another iModel", async () => {
+      mockViewport = createMockViewport(mockIModel);
+      const providedSeed = createMockSeedViewState(createMockIModel());
+
+      await applySavedView(
+        mockIModel as never,
+        mockViewport as never,
+        { viewData: minimal3dViewData, extensions: [] },
+        { seedViewState: providedSeed as never },
+      );
+
+      expect(mockIModel.views.load).toHaveBeenCalledWith("0x1");
+      expect(providedSeed.getGridSpacing).not.toHaveBeenCalled();
+      expect(mockViewport.changeView).toHaveBeenCalled();
+    });
 
     it("keeps ViewState when viewState='keep'", async () => {
       const viewToProps = vi.fn(() => ({

@@ -108,6 +108,8 @@ export interface ViewStateCreateSettings {
    *   * `iTwinDrawing` – a {@link DrawingViewState}
    *   * `iTwinSheet` – a {@link SheetViewState}
    *
+   * The seed must also have been loaded from the same `iModel`.
+   *
    * Otherwise it is ignored and the seed is queried from the iModel as usual.
    *
    * The seed supplies element identity and non-Saved-View settings (code, model, selector and
@@ -221,11 +223,12 @@ async function createViewStatePropsVariant(
   viewData: ViewData,
   seedViewState: ViewState | undefined,
 ): Promise<ViewStateProps> {
+  const seed = getSeedForIModel(iModel, seedViewState);
   if (viewData.type === "iTwinDrawing") {
     return createDrawingViewStateProps(
       iModel,
       viewData,
-      seedViewState?.isDrawingView() ? seedViewState : undefined,
+      seed?.isDrawingView() ? seed : undefined,
     );
   }
 
@@ -233,14 +236,14 @@ async function createViewStatePropsVariant(
     return createSheetViewStateProps(
       iModel,
       viewData,
-      seedViewState?.isSheetView() ? seedViewState : undefined,
+      seed?.isSheetView() ? seed : undefined,
     );
   }
 
   return createSpatialViewStateProps(
     iModel,
     viewData,
-    seedViewState?.isSpatialView() ? seedViewState : undefined,
+    seed?.isSpatialView() ? seed : undefined,
   );
 }
 
@@ -249,11 +252,12 @@ async function createViewStateVariant(
   viewData: ViewData,
   seedViewState: ViewState | undefined,
 ): Promise<ViewState> {
+  const seed = getSeedForIModel(iModel, seedViewState);
   if (viewData.type === "iTwinDrawing") {
     return createDrawingViewState(
       iModel,
       viewData,
-      seedViewState?.isDrawingView() ? seedViewState : undefined,
+      seed?.isDrawingView() ? seed : undefined,
     );
   }
 
@@ -261,15 +265,22 @@ async function createViewStateVariant(
     return createSheetViewState(
       iModel,
       viewData,
-      seedViewState?.isSheetView() ? seedViewState : undefined,
+      seed?.isSheetView() ? seed : undefined,
     );
   }
 
   return createSpatialViewState(
     iModel,
     viewData,
-    seedViewState?.isSpatialView() ? seedViewState : undefined,
+    seed?.isSpatialView() ? seed : undefined,
   );
+}
+
+function getSeedForIModel(
+  iModel: IModelConnection,
+  seedViewState: ViewState | undefined,
+): ViewState | undefined {
+  return seedViewState?.iModel === iModel ? seedViewState : undefined;
 }
 
 interface SpatialViewStateProps extends ViewStateProps {
